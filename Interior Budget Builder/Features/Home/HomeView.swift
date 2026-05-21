@@ -19,6 +19,12 @@ struct HomeView: View {
                 if let project = store.activeProject {
                     statusCard(project)
                     totalsCard(project)
+                    PaymentPhasesReadOnlyCard(
+                        title: "Payment plan",
+                        subtitle: "Milestone splits of your current total. Edit in Projects → your project.",
+                        phases: project.sortedPhases,
+                        total: project.totalEffective
+                    )
                     segmentCard(project)
                     quickTips(project)
                     actions

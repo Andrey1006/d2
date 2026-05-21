@@ -28,6 +28,13 @@ struct CalculationResultView: View {
                     }
                 }
 
+                PaymentPhasesReadOnlyCard(
+                    title: "Payment plan",
+                    subtitle: "Amounts follow your phase percents × this total.",
+                    phases: project.sortedPhases,
+                    total: project.totalEffective
+                )
+
                 IBBCard {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Breakdown")

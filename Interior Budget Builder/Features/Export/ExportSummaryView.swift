@@ -103,6 +103,16 @@ struct ExportSummaryView: View {
         for line in project.lines.sorted(by: { $0.category.rawValue < $1.category.rawValue }) {
             lines.append("- \(line.category.title): \(money(line.effectiveAmount))")
         }
+        lines.append("")
+        lines.append("Payment phases (% of total → amount):")
+        let totalEff = project.totalEffective
+        for phase in project.sortedPhases {
+            let amt = RenovationPhase.paymentAmount(for: phase, total: totalEff)
+            let note = phase.note.trimmingCharacters(in: .whitespacesAndNewlines)
+            let noteSuffix = note.isEmpty ? "" : " — \(note)"
+            lines.append("- \(phase.title): \(Int(phase.percentOfTotal.rounded()))% → \(money(amt))\(noteSuffix)")
+        }
+        lines.append("(Phase percents sum: \(Int(RenovationPhase.percentSum(project.phases).rounded()))%.)")
         return lines.joined(separator: "\n")
     }
 }

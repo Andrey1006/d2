@@ -21,6 +21,7 @@ struct ProjectEditorView: View {
     @State private var notes: String = ""
     @State private var roughBoost: Bool = false
     @State private var oldFundBoost: Bool = false
+    @State private var phases: [RenovationPhase] = RenovationPhase.defaultPaymentSchedule()
 
     @State private var projectID = UUID()
     @State private var showValidation = false
@@ -121,6 +122,74 @@ struct ProjectEditorView: View {
 
                 IBBCard {
                     VStack(alignment: .leading, spacing: 14) {
+                        sectionHeader("Payment phases")
+                        Text("Split the estimate into milestones (percent of total). Amounts on Home and Budget follow the current total.")
+                            .font(.footnote)
+                            .foregroundStyle(AppColors.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        ForEach(Array(phasesSorted.enumerated()), id: \.element.id) { index, phase in
+                            phaseEditorRow(phase, showsDivider: index < phasesSorted.count - 1)
+                        }
+
+                        HStack {
+                            Text("Percent total")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.textSecondary)
+                            Spacer()
+                            Text("\(Int(phasePercentSum.rounded()))%")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(abs(phasePercentSum - 100) < 0.6 ? AppColors.success : AppColors.amber)
+                        }
+                        .padding(.top, 4)
+
+                        HStack(spacing: 10) {
+                            Button {
+                                phases = RenovationPhase.normalized(phases, targetSum: 100)
+                                reindexPhaseSortOrder()
+                            } label: {
+                                Text("Normalize to 100%")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(AppColors.softBlue)
+
+                            Button {
+                                phases = RenovationPhase.defaultPaymentSchedule()
+                            } label: {
+                                Text("Defaults")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(AppColors.deepBlue)
+                        }
+
+                        Button {
+                            let next = phasesSorted.count
+                            phases.append(
+                                RenovationPhase(
+                                    id: UUID(),
+                                    title: "New milestone",
+                                    sortOrder: next,
+                                    percentOfTotal: 0,
+                                    note: ""
+                                )
+                            )
+                            reindexPhaseSortOrder()
+                        } label: {
+                            Label("Add milestone", systemImage: "plus.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppColors.softBlue)
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                IBBCard {
+                    VStack(alignment: .leading, spacing: 14) {
                         sectionHeader("Notes")
                         IBBMultilineTextField(title: nil, placeholder: "Short project notes", text: $notes)
                     }
@@ -162,6 +231,7 @@ struct ProjectEditorView: View {
                 capText = ""
                 notes = ""
                 region = .baseline
+                phases = RenovationPhase.defaultPaymentSchedule()
             case .edit(let p):
                 projectID = p.id
                 name = p.name
@@ -176,8 +246,138 @@ struct ProjectEditorView: View {
                 notes = p.notes
                 roughBoost = p.includeRoughWorksBoost
                 oldFundBoost = p.oldFundBoost
+                phases = p.sortedPhases
+                reindexPhaseSortOrder()
             }
         }
+    }
+
+    private var phasesSorted: [RenovationPhase] {
+        phases.sorted(by: { $0.sortOrder < $1.sortOrder })
+    }
+
+    private var phasePercentSum: Double {
+        RenovationPhase.percentSum(phases)
+    }
+
+    @ViewBuilder
+    private func phaseEditorRow(_ phase: RenovationPhase, showsDivider: Bool) -> some View {
+        let canDelete = phases.count > 1
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
+                    IBBTextField(title: "Milestone", placeholder: "Title", text: phaseTitleBinding(phase.id))
+                    HStack(spacing: 12) {
+                        IBBTextField(title: "% of total", placeholder: "0", text: phasePercentBinding(phase.id), keyboardType: .decimalPad)
+                            .frame(maxWidth: 160)
+                        Spacer(minLength: 0)
+                    }
+                    IBBTextField(title: "Note (optional)", placeholder: "e.g. after design sign-off", text: phaseNoteBinding(phase.id))
+                }
+
+                VStack(spacing: 6) {
+                    if let idx = phasesSorted.firstIndex(where: { $0.id == phase.id }), idx > 0 {
+                        Button {
+                            movePhase(id: phase.id, direction: -1)
+                        } label: {
+                            Image(systemName: "chevron.up.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(AppColors.softBlue)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if let idx = phasesSorted.firstIndex(where: { $0.id == phase.id }), idx < phasesSorted.count - 1 {
+                        Button {
+                            movePhase(id: phase.id, direction: 1)
+                        } label: {
+                            Image(systemName: "chevron.down.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(AppColors.softBlue)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if canDelete {
+                        Button {
+                            removePhase(id: phase.id)
+                        } label: {
+                            Image(systemName: "trash.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(AppColors.danger.opacity(0.85))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        if showsDivider {
+            Divider()
+        }
+    }
+
+    private func phaseTitleBinding(_ id: UUID) -> Binding<String> {
+        Binding(
+            get: { phases.first(where: { $0.id == id })?.title ?? "" },
+            set: { newValue in
+                if let i = phases.firstIndex(where: { $0.id == id }) {
+                    phases[i].title = newValue
+                }
+            }
+        )
+    }
+
+    private func phasePercentBinding(_ id: UUID) -> Binding<String> {
+        Binding(
+            get: {
+                guard let v = phases.first(where: { $0.id == id }) else { return "" }
+                if abs(v.percentOfTotal - Double(Int(v.percentOfTotal))) < 0.001 {
+                    return String(Int(v.percentOfTotal))
+                }
+                return String(format: "%g", v.percentOfTotal)
+            },
+            set: { newValue in
+                let cleaned = newValue.replacingOccurrences(of: ",", with: ".")
+                guard let d = Double(cleaned), let i = phases.firstIndex(where: { $0.id == id }) else { return }
+                phases[i].percentOfTotal = min(100, max(0, d))
+            }
+        )
+    }
+
+    private func phaseNoteBinding(_ id: UUID) -> Binding<String> {
+        Binding(
+            get: { phases.first(where: { $0.id == id })?.note ?? "" },
+            set: { newValue in
+                if let i = phases.firstIndex(where: { $0.id == id }) {
+                    phases[i].note = newValue
+                }
+            }
+        )
+    }
+
+    private func reindexPhaseSortOrder() {
+        var sorted = phases.sorted(by: { $0.sortOrder < $1.sortOrder })
+        for i in sorted.indices {
+            sorted[i].sortOrder = i
+        }
+        phases = sorted
+    }
+
+    private func movePhase(id: UUID, direction: Int) {
+        var ordered = phasesSorted
+        guard let idx = ordered.firstIndex(where: { $0.id == id }) else { return }
+        let next = idx + direction
+        guard ordered.indices.contains(next) else { return }
+        ordered.swapAt(idx, next)
+        for i in ordered.indices {
+            ordered[i].sortOrder = i
+        }
+        phases = ordered
+    }
+
+    private func removePhase(id: UUID) {
+        guard phases.count > 1 else { return }
+        phases.removeAll { $0.id == id }
+        reindexPhaseSortOrder()
     }
 
     private func sectionHeader(_ text: String) -> some View {
@@ -250,6 +450,12 @@ struct ProjectEditorView: View {
             project.savedScenarios = existing.savedScenarios
             project.history = existing.history
         }
+
+        var orderedPhases = phases.sorted(by: { $0.sortOrder < $1.sortOrder })
+        for i in orderedPhases.indices {
+            orderedPhases[i].sortOrder = i
+        }
+        project.phases = orderedPhases.isEmpty ? RenovationPhase.defaultPaymentSchedule() : orderedPhases
 
         let lines = BudgetCalculator.recalculate(project: project)
         project.applyRecalculatedLines(lines)

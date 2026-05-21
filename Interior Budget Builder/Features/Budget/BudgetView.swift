@@ -25,6 +25,13 @@ struct BudgetView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
 
+                        PaymentPhasesReadOnlyCard(
+                            title: "Phases & payments",
+                            subtitle: "Each row is your current total × the phase percent. Edit phases when editing the project.",
+                            phases: project.sortedPhases,
+                            total: project.totalEffective
+                        )
+
                         Button {
                             showAnalytics = true
                         } label: {

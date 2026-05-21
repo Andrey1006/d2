@@ -3,7 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
-    @State private var isPrivacyPolicyPresented = false
 
     var body: some View {
         NavigationStack {
@@ -40,30 +39,13 @@ struct SettingsView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(AppColors.textSecondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            LabeledContent("Version", value: "1.0")
+                            LabeledContent("Version", value: "1.2")
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Text("Towdler Interior—local estimates and projects on your device.")
                                 .font(.footnote)
                                 .foregroundStyle(AppColors.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                            Button {
-                                isPrivacyPolicyPresented = true
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Text("Privacy Policy")
-                                        .font(.callout.weight(.semibold))
-                                        .foregroundStyle(AppColors.textPrimary)
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(AppColors.textSecondary)
-                                }
-                                .contentShape(Rectangle())
-                                .padding(.vertical, 6)
-                            }
-                            .buttonStyle(.plain)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -81,9 +63,6 @@ struct SettingsView: View {
                     Button("Close") { dismiss() }
                 }
             }
-        }
-        .sheet(isPresented: $isPrivacyPolicyPresented) {
-            PrivacyPolicySheet(url: AppLinks.privacyPolicy)
         }
     }
 }

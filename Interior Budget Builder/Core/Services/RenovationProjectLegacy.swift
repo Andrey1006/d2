@@ -28,7 +28,8 @@ struct RenovationProjectLegacy: Codable {
             oldFundBoost: oldFundBoost,
             region: .baseline,
             savedScenarios: [],
-            history: []
+            history: [],
+            phases: RenovationPhase.defaultPaymentSchedule()
         )
     }
 }

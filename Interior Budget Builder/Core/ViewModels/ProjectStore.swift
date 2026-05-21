@@ -236,7 +236,17 @@ final class ProjectStore: ObservableObject {
         if old.oldFundBoost != new.oldFundBoost {
             parts.append("old building")
         }
+        if Self.phasesFingerprint(old.phases) != Self.phasesFingerprint(new.phases) {
+            parts.append("payment phases")
+        }
         guard !parts.isEmpty else { return nil }
         return parts.joined(separator: ", ")
+    }
+
+    private static func phasesFingerprint(_ phases: [RenovationPhase]) -> String {
+        phases
+            .sorted(by: { $0.sortOrder < $1.sortOrder })
+            .map { "\($0.title)|\(String(format: "%.2f", $0.percentOfTotal))" }
+            .joined(separator: ";")
     }
 }
